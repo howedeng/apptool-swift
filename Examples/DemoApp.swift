@@ -1,7 +1,7 @@
 // DemoApp.swift —— 一个用满所有公开 API 的最小 SwiftUI App。
 //
 // 这个文件不是 Xcode 工程，只用来展示「每个 API 该放在哪、长什么样」。
-// 把 AppTool SDK 作为本地包加进来后，把下面这些片段抄进你自己的 App 即可。
+// 把 AppTool 作为 SPM 依赖加进来后，把下面这些片段抄进你自己的 App 即可。
 
 import AppTool
 import SwiftUI

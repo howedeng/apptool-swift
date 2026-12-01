@@ -4,11 +4,16 @@
 
 ## 安装
 
-Xcode → File → Add Package Dependencies → Add Local… → 选中 `sdk/ios` 目录。
+Xcode → File → Add Package Dependencies → 粘贴仓库地址：
+
+```
+https://github.com/howedeng/apptool-swift.git
+```
+
 或者在自己的 `Package.swift` 里：
 
 ```swift
-.package(path: "../apptool/sdk/ios")
+.package(url: "https://github.com/howedeng/apptool-swift.git", from: "0.1.0")
 ```
 
 ## 一行接入
