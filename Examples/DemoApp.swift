@@ -109,11 +109,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        // configure 已自动挂好 UIApplication 通知，这里不需要再做什么。
-        // 只有当你关掉了自动挂载（比如自己做生命周期管理）时才需要下面两行：
-        //
-        //   applicationDidBecomeActive → AppTool.resumeSession()
-        //   applicationDidEnterBackground → AppTool.pauseSession()
+        // configure 已经挂好了 didBecomeActive / willResignActive / willTerminate，
+        // 这里不需要再做任何事。
         true
     }
 
