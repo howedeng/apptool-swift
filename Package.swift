@@ -12,7 +12,11 @@ let package = Package(
         .library(name: "AppTool", targets: ["AppTool"]),
     ],
     targets: [
-        .target(name: "AppTool"),
+        .target(
+            name: "AppTool",
+            // 隐私清单必须随包分发，Apple 审核时会检查
+            resources: [.copy("PrivacyInfo.xcprivacy")]
+        ),
         .testTarget(name: "AppToolTests", dependencies: ["AppTool"]),
     ]
 )
