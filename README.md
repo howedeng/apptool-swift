@@ -41,6 +41,11 @@ struct MyApp: App {
 }
 ```
 
+> **0.1.3 之前请放在 AppDelegate。** 旧版本在 App 已经 active 时调用
+> `configure` 会在内部串行队列上嵌套 `sync` 直接崩溃（SIGTRAP）。
+> 用 0.1.3 及以上时，`App.init` 与 `AppDelegate.didFinishLaunching` 都可以：
+> 两者都在首次 `didBecomeActive` 之前，生命周期监听都能正常装上。
+
 **2. 上报事件**
 
 ```swift
