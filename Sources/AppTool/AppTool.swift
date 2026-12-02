@@ -5,7 +5,7 @@ import UIKit
 #endif
 
 /// AppTool 的公开版本号，会随每条事件一起上报。
-public let AppToolVersion = "0.1.0"
+public let AppToolVersion = "0.1.3"
 
 /// 内部调参：这些不是产品配置项，接入方不需要调；测试可以临时改。
 enum Tuning {
@@ -196,6 +196,18 @@ public final class AppTool {
 
     private var defaults: UserDefaults { .standard }
 
+    /// App 当前是否在前台。
+    ///
+    /// 做成可注入而不是直接读 UIApplication：一来 macOS 上没有 UIKit，
+    /// 二来只有把它抽出来，单测才能覆盖「configure 时已经 active」这条死锁路径。
+    var applicationIsActive: () -> Bool = {
+        #if canImport(UIKit)
+        return UIApplication.shared.applicationState == .active
+        #else
+        return false
+        #endif
+    }
+
     private init() {}
 
     private func lock<T>(_ body: () -> T) -> T {
@@ -230,11 +242,12 @@ public final class AppTool {
 
             // configure 调得晚（App 已经在前台）时，等不到下一次 didBecomeActive，
             // 这里补一次，避免「接入了但一条数据都没有」。
-            #if canImport(UIKit)
-            if UIApplication.shared.applicationState == .active {
-                self.resume()
+            //
+            // 必须调 resumeLocked：这里已经持有 stateQueue，再调 resume()（内部
+            // 又 sync 同一队列）会直接崩，在 App.init 里 configure 时必现。
+            if self.applicationIsActive() {
+                self.resumeLocked()
             }
-            #endif
         }
     }
 
@@ -402,28 +415,34 @@ public final class AppTool {
     func _pause() { pause() }
 
     private func resume() {
-        stateQueue.sync {
-            let now = Date()
+        stateQueue.sync { resumeLocked() }
+    }
 
-            // 上一个会话还没结束且已超时：补一条 $session_end
-            if let last = lastBackgroundAt, let config = config,
-               now.timeIntervalSince(last) > config.sessionTimeout {
-                closeSession(at: last)
-            }
-            lastBackgroundAt = nil
+    /// 调用前必须已经持有 stateQueue。
+    ///
+    /// 之所以拆成两份：configure 在 App.init 里被调用时，App 可能已经 active，
+    /// 这时 setup 已经在 sync 里了，再调 resume() 就是同一队列嵌套 sync，必崩。
+    private func resumeLocked() {
+        let now = Date()
 
-            guard session == nil else { return }
-
-            if !didOpen {
-                didOpen = true
-                // $app_open 每个进程只发一次：它代表「启动」
-                trackLocked("$app_open", props: [:], isSystem: true)
-            }
-
-            let sid = UUIDv7.generate(at: now)
-            session = SessionState(sid: sid, startedAt: now)
-            trackLocked("$session_start", props: [:], isSystem: true)
+        // 上一个会话还没结束且已超时：补一条 $session_end
+        if let last = lastBackgroundAt, let config = config,
+           now.timeIntervalSince(last) > config.sessionTimeout {
+            closeSession(at: last)
         }
+        lastBackgroundAt = nil
+
+        guard session == nil else { return }
+
+        if !didOpen {
+            didOpen = true
+            // $app_open 每个进程只发一次：它代表「启动」
+            trackLocked("$app_open", props: [:], isSystem: true)
+        }
+
+        let sid = UUIDv7.generate(at: now)
+        session = SessionState(sid: sid, startedAt: now)
+        trackLocked("$session_start", props: [:], isSystem: true)
     }
 
     /// 退到后台：记录时间，先把队列发出去。
