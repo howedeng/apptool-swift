@@ -40,7 +40,8 @@ final class EventTests: XCTestCase {
             cohort: "2026-11-01",
             sid: nil,
             ctx: Context(platform: "ios", os: "17.0", app: "1.0.0", build: "1",
-                         locale: "zh_Hans_CN", device: "phone", sdk: "apptool-ios/0.1.0"),
+                         locale: "zh_Hans_CN", device: "phone", model: "iPhone15,3",
+                         sdk: "apptool-ios/0.2.0"),
             props: ["step": .int(1)]
         )
 
@@ -83,7 +84,8 @@ final class StoreTests: XCTestCase {
         Event(id: UUIDv7.generate(), name: name, ts: 0, day: "2026-12-01", tz: 480,
               uid: String(repeating: "a", count: 22), cohort: "2026-12-01", sid: nil,
               ctx: Context(platform: "ios", os: "17", app: "1", build: "1",
-                           locale: "zh", device: "phone", sdk: "apptool-ios/0.1.0"),
+                           locale: "zh", device: "phone", model: "iPhone15,3",
+                           sdk: "apptool-ios/0.2.0"),
               props: nil)
     }
 

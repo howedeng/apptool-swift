@@ -62,6 +62,8 @@ struct Context: Codable {
     let build: String
     let locale: String
     let device: String
+    /// 精确机型，如 iPhone15,3
+    let model: String
     let sdk: String
 }
 
