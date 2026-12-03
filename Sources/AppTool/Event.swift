@@ -64,6 +64,8 @@ struct Context: Codable {
     let device: String
     /// 精确机型，如 iPhone15,3
     let model: String
+    /// 是否为调试构建。控制台可以据此屏蔽开发者自己的测试数据。
+    let isDebug: Bool
     let sdk: String
 }
 

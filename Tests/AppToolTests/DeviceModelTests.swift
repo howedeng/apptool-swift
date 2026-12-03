@@ -17,7 +17,8 @@ final class DeviceModelTests: XCTestCase {
     /// 事件里的 Context 必须带上 model 字段（漏了的话服务端收到空串）。
     func testEventContextCarriesModel() throws {
         let ctx = Context(platform: "ios", os: "18.3", app: "1.0", build: "1",
-                          locale: "zh_CN", device: "phone", model: "iPhone15,3", sdk: "test")
+                          locale: "zh_CN", device: "phone", model: "iPhone15,3",
+                          isDebug: false, sdk: "test")
         let data = try JSONEncoder().encode(ctx)
         let json = try XCTUnwrap(String(data: data, encoding: .utf8))
         XCTAssertTrue(json.contains("\"model\":\"iPhone15,3\""), "Context 编码里没有 model: \(json)")
@@ -33,5 +34,24 @@ final class ContextCachingTests: XCTestCase {
         XCTAssertEqual(a.model, b.model)
         XCTAssertEqual(a.device, b.device)
         XCTAssertEqual(a.sdk, b.sdk)
+    }
+}
+
+/// isDebug 要随事件发出去：控制台靠它区分「开发者自己在测」和真实用户。
+final class DebugFlagTests: XCTestCase {
+    func testContextCarriesDebugFlag() throws {
+        let ctx = Context(platform: "ios", os: "18.3", app: "1.0", build: "1",
+                          locale: "zh_CN", device: "phone", model: "iPhone15,3",
+                          isDebug: true, sdk: "test")
+        let json = try XCTUnwrap(String(data: JSONEncoder().encode(ctx), encoding: .utf8))
+        XCTAssertTrue(json.contains("\"isDebug\":true"), "事件里没带 isDebug: \(json)")
+    }
+
+    /// 配置里可以强制覆盖：便于在 Release 包里验证这条链路。
+    func testConfigCanOverrideDebugFlag() {
+        var cfg = AppToolConfig(key: String(repeating: "a", count: 32))
+        XCTAssertNil(cfg.isDebug, "默认应交给构建配置判断")
+        cfg.isDebug = true
+        XCTAssertEqual(cfg.isDebug, true)
     }
 }

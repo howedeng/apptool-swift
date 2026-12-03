@@ -5,7 +5,7 @@ import UIKit
 #endif
 
 /// AppTool 的公开版本号，会随每条事件一起上报。
-public let AppToolVersion = "0.2.1"
+public let AppToolVersion = "0.3.0"
 
 /// 内部调参：这些不是产品配置项，接入方不需要调；测试可以临时改。
 enum Tuning {
@@ -117,10 +117,17 @@ public struct AppToolConfig {
     /// 它直接决定「活跃用户」与「使用时长」怎么算，所以留成可配。
     public var sessionTimeout: TimeInterval
 
+    /// 强制标记为调试事件（nil = 按构建配置自动判断）。
+    ///
+    /// 用途：在 Release 包里验证「控制台屏蔽调试数据」是否生效，
+    /// 或者反过来，把 Debug 包的数据当成真实数据看。
+    public var isDebug: Bool?
+
     public init(key: String) {
         self.key = key
         self.endpoint = AppToolConfig.defaultEndpoint
         self.sessionTimeout = 30
+        self.isDebug = nil
     }
 }
 
@@ -232,6 +239,8 @@ public final class AppTool {
             appToolLog("key 看起来不是 32 位十六进制（当前 \(config.key.count) 个字符），上报可能被拒。请核对「接入」页。")
         }
 
+        Self.debugOverride = config.isDebug
+
         stateQueue.sync {
             self.config = config
             self.transport = Transport(url: config.endpoint, key: config.key)
@@ -331,6 +340,7 @@ public final class AppTool {
         let locale: String
         let device: String
         let model: String
+        let isDebug: Bool
 
         static func current() -> DeviceFacts {
             let bundle = Bundle.main
@@ -342,14 +352,27 @@ public final class AppTool {
             let device = UIDevice.current.userInterfaceIdiom == .pad ? "tablet" : "phone"
             return DeviceFacts(platform: "ios", os: os, app: app, build: build,
                                locale: Locale.current.identifier, device: device,
-                               model: DeviceModel.current())
+                               model: DeviceModel.current(), isDebug: buildIsDebug)
             #else
             let v = ProcessInfo.processInfo.operatingSystemVersion
             return DeviceFacts(platform: "macos", os: "\(v.majorVersion).\(v.minorVersion)",
                                app: app, build: build, locale: Locale.current.identifier,
-                               device: "desktop", model: DeviceModel.current())
+                               device: "desktop", model: DeviceModel.current(), isDebug: buildIsDebug)
             #endif
         }
+    }
+
+    /// 是否调试构建。允许用 configure(_:) 里的 isDebug 覆盖：
+    /// 有时需要在 Release 包里验证「屏蔽调试数据」这条链路。
+    private static var debugOverride: Bool?
+
+    private static var buildIsDebug: Bool {
+        if let debugOverride { return debugOverride }
+        #if DEBUG
+        return true
+        #else
+        return false
+        #endif
     }
 
     private static let deviceFacts = DeviceFacts.current()
@@ -357,7 +380,8 @@ public final class AppTool {
     private static func context() -> Context {
         let f = deviceFacts
         return Context(platform: f.platform, os: f.os, app: f.app, build: f.build,
-                       locale: f.locale, device: f.device, model: f.model, sdk: AppToolVersion)
+                       locale: f.locale, device: f.device, model: f.model,
+                       isDebug: f.isDebug, sdk: AppToolVersion)
     }
 
     // MARK: - 发送
