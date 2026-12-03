@@ -23,3 +23,15 @@ final class DeviceModelTests: XCTestCase {
         XCTAssertTrue(json.contains("\"model\":\"iPhone15,3\""), "Context 编码里没有 model: \(json)")
     }
 }
+
+/// 上下文只算一次：连发多条事件时，设备信息来自同一份快照。
+final class ContextCachingTests: XCTestCase {
+    func testContextIsStableAcrossCalls() {
+        let a = AppTool.shared.contextForTesting()
+        let b = AppTool.shared.contextForTesting()
+        XCTAssertEqual(a.os, b.os)
+        XCTAssertEqual(a.model, b.model)
+        XCTAssertEqual(a.device, b.device)
+        XCTAssertEqual(a.sdk, b.sdk)
+    }
+}

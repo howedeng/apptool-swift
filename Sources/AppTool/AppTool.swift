@@ -5,7 +5,7 @@ import UIKit
 #endif
 
 /// AppTool 的公开版本号，会随每条事件一起上报。
-public let AppToolVersion = "0.2.0"
+public let AppToolVersion = "0.2.1"
 
 /// 内部调参：这些不是产品配置项，接入方不需要调；测试可以临时改。
 enum Tuning {
@@ -308,7 +308,7 @@ public final class AppTool {
                 uid: Identity.uid(secret: secret, day: day),
                 cohort: Identity.cohort(defaults: defaults, now: now),
                 sid: self.session?.sid,
-                ctx: Self.context(appVersion: nil),
+                ctx: Self.context(),
                 props: normalized.isEmpty ? nil : normalized
             )
 
@@ -319,28 +319,45 @@ public final class AppTool {
         }
     }
 
-    private static func context(appVersion: String?) -> Context {
-        let bundle = Bundle.main
-        let app = appVersion ?? (bundle.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0")
-        let build = bundle.infoDictionary?["CFBundleVersion"] as? String ?? "0"
+    /// 设备侧上下文在一个进程里不会变，算一次就够。
+    ///
+    /// 之前是每条事件都重新取一遍：uname / Bundle / Locale 虽然都很快，
+    /// 但它们在 stateQueue 的锁里执行，而且 SDK 一次 flush 可能就是几十条。
+    private struct DeviceFacts {
+        let platform: String
+        let os: String
+        let app: String
+        let build: String
+        let locale: String
+        let device: String
+        let model: String
 
-        #if canImport(UIKit)
-        let os = UIDevice.current.systemVersion
-        let model = DeviceModel.current()
-        switch UIDevice.current.userInterfaceIdiom {
-        case .pad: return Context(platform: "ios", os: os, app: app, build: build,
-                                  locale: Locale.current.identifier, device: "tablet",
-                                  model: model, sdk: AppToolVersion)
-        default: return Context(platform: "ios", os: os, app: app, build: build,
-                                locale: Locale.current.identifier, device: "phone",
-                                model: model, sdk: AppToolVersion)
+        static func current() -> DeviceFacts {
+            let bundle = Bundle.main
+            let app = bundle.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
+            let build = bundle.infoDictionary?["CFBundleVersion"] as? String ?? "0"
+
+            #if canImport(UIKit)
+            let os = UIDevice.current.systemVersion
+            let device = UIDevice.current.userInterfaceIdiom == .pad ? "tablet" : "phone"
+            return DeviceFacts(platform: "ios", os: os, app: app, build: build,
+                               locale: Locale.current.identifier, device: device,
+                               model: DeviceModel.current())
+            #else
+            let v = ProcessInfo.processInfo.operatingSystemVersion
+            return DeviceFacts(platform: "macos", os: "\(v.majorVersion).\(v.minorVersion)",
+                               app: app, build: build, locale: Locale.current.identifier,
+                               device: "desktop", model: DeviceModel.current())
+            #endif
         }
-        #else
-        let v = ProcessInfo.processInfo.operatingSystemVersion
-        return Context(platform: "macos", os: "\(v.majorVersion).\(v.minorVersion)", app: app, build: build,
-                       locale: Locale.current.identifier, device: "desktop",
-                       model: DeviceModel.current(), sdk: AppToolVersion)
-        #endif
+    }
+
+    private static let deviceFacts = DeviceFacts.current()
+
+    private static func context() -> Context {
+        let f = deviceFacts
+        return Context(platform: f.platform, os: f.os, app: f.app, build: f.build,
+                       locale: f.locale, device: f.device, model: f.model, sdk: AppToolVersion)
     }
 
     // MARK: - 发送
@@ -463,6 +480,9 @@ public final class AppTool {
         trackLocked("$session_end", props: ["duration_s": duration], isSystem: true)
         session = nil
     }
+
+    /// 仅用于测试：取当前上下文快照。
+    func contextForTesting() -> Context { Self.context() }
 
     /// 仅用于测试与调试：当前还没发出去的事件数。
     var pendingCount: Int {
